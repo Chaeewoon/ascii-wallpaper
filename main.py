@@ -6,6 +6,8 @@ Usage:
     python main.py <image> [-w WIDTH] [-cr RATIO] [--invert] [-o out.txt]
                    [--color none|original|mono|gradient]
                    [--mono-color HEX] [--gradient HEX HEX ...]
+                   [--png out.png] [--size WIDTHxHEIGHT] [--bg HEX]
+                   [--font-size N] [--font PATH] [--fit]
 
 Needs: pip install pillow
 """
@@ -16,13 +18,15 @@ import sys
 
 from config import (DEFAULT_RAMP, DEFAULT_COLS, DEFAULT_CHAR_RATIO,
                     COLOR_MODES, DEFAULT_COLOR_MODE, DEFAULT_MONO_COLOR,
-                    DEFAULT_GRADIENT)
+                    DEFAULT_GRADIENT, DEFAULT_FONT_SIZE)
 from image_io import load_image
 from converter import image_to_ascii, image_to_ascii_cells
 from colorizer import hex_to_rgb, cells_to_ansi
+from renderer import parse_size, render_wallpaper, save_png
 
 
 def main():
+    # This Parser is used for command line arguments, and the help text is shown when you run `python main.py -h`.
     p = argparse.ArgumentParser(description="Convert an image to plain ASCII art.")
     p.add_argument("image", help="path to the image")
     p.add_argument("-w", "--width", type=int, default=DEFAULT_COLS,
@@ -37,20 +41,43 @@ def main():
     p.add_argument("--mono-color", metavar="HEX", help="color for mono mode, like 00ff46")
     p.add_argument("--gradient", nargs="+", metavar="HEX",
                    help="2 or more colors for gradient mode, dark to light")
+    p.add_argument("--png", metavar="FILE", help="save a wallpaper PNG instead of printing")
+    p.add_argument("--size", default="1920x1080", metavar="WxH",
+                   help="wallpaper size in pixels, used with --png (default 1920x1080)")
+    p.add_argument("--bg", default="000000", metavar="HEX",
+                   help="wallpaper background color (default 000000, use --invert on light colors)")
+    p.add_argument("--font-size", type=int, default=DEFAULT_FONT_SIZE,
+                   help=f"character size in pixels, smaller means more detail (default {DEFAULT_FONT_SIZE})")
+    p.add_argument("--font", metavar="PATH", help="path to a monospace .ttf font file")
+    p.add_argument("--fit", action="store_true",
+                   help="keep the whole image instead of filling the canvas and trimming the edges")
     args = p.parse_args()
 
+    # This Try/Except block attempts to parse the color arguments provided by the user. If the colors are not valid hex values, it will print an error message and exit.
     try:
         mono = hex_to_rgb(args.mono_color) if args.mono_color else DEFAULT_MONO_COLOR
         gradient = [hex_to_rgb(c) for c in args.gradient] if args.gradient else DEFAULT_GRADIENT
     except ValueError as e:
         sys.exit(str(e))
 
+    # This Try/Except block attempts to load the image specified by the user. If it fails, it prints an error message and exits.
     try:
         img = load_image(args.image)
     except Exception as e:
         sys.exit(f"Could not open image: {e}")
 
-    if args.output or args.color == "none":
+    # this is the wallpaper mode, render a PNG instead of printing to console
+    if args.png: 
+        try:
+            width, height = parse_size(args.size)
+            canvas = render_wallpaper(img, width, height, args.ramp, args.invert,
+                                      args.color, mono, gradient, hex_to_rgb(args.bg),
+                                      args.font_size, args.font, args.fit)
+            out = save_png(canvas, args.png)
+        except (ValueError, OSError) as e:
+            sys.exit(f"Could not render: {e}")
+        print(f"Saved {width}x{height} wallpaper to {out}")
+    elif args.output or args.color == "none":
         lines = image_to_ascii(img, args.width, args.char_ratio, args.ramp, args.invert)
         text = "\n".join(lines)
         if args.output:

@@ -6,8 +6,7 @@ The CLI and the PyQt6 app both call image_to_ascii() from here.
 
 from PIL import Image
 
-from config import (DEFAULT_RAMP, DEFAULT_COLS, DEFAULT_CHAR_RATIO,
-                    DEFAULT_COLOR_MODE, DEFAULT_MONO_COLOR, DEFAULT_GRADIENT)
+from config import (DEFAULT_RAMP, DEFAULT_COLS, DEFAULT_CHAR_RATIO, DEFAULT_COLOR_MODE, DEFAULT_MONO_COLOR, DEFAULT_GRADIENT)
 from colorizer import pick_color
 
 
