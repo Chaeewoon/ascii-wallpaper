@@ -10,14 +10,16 @@ from config import (DEFAULT_RAMP, DEFAULT_COLS, DEFAULT_CHAR_RATIO, DEFAULT_COLO
 from colorizer import pick_color
 
 
-def resize_to_grid(img, cols, char_ratio=DEFAULT_CHAR_RATIO):
+def resize_to_grid(img, cols, char_ratio=DEFAULT_CHAR_RATIO, rows=None):
     """
     Resize the image to a cols x rows grid, one pixel per character.
     Characters are taller than they are wide, so we squash the height
     by char_ratio (about 2.0 for most monospace fonts).
+    Pass rows to set the grid height yourself instead of working it out.
     """
-    w, h = img.size
-    rows = max(1, int(round(h / w * cols / char_ratio)))
+    if rows is None:
+        w, h = img.size
+        rows = max(1, int(round(h / w * cols / char_ratio)))
     # BOX filter = area averaging, same idea as the reference project
     return img.resize((cols, rows), Image.BOX)
 
@@ -56,7 +58,8 @@ def image_to_ascii(img, cols=DEFAULT_COLS, char_ratio=DEFAULT_CHAR_RATIO,
 def image_to_ascii_cells(img, cols=DEFAULT_COLS, char_ratio=DEFAULT_CHAR_RATIO,
                          ramp=DEFAULT_RAMP, invert=False,
                          color_mode=DEFAULT_COLOR_MODE,
-                         mono=DEFAULT_MONO_COLOR, gradient=DEFAULT_GRADIENT):
+                         mono=DEFAULT_MONO_COLOR, gradient=DEFAULT_GRADIENT,
+                         rows=None):
     """
     Same idea as image_to_ascii(), but every character comes with a color.
 
@@ -66,7 +69,7 @@ def image_to_ascii_cells(img, cols=DEFAULT_COLS, char_ratio=DEFAULT_CHAR_RATIO,
     if invert:
         ramp = ramp[::-1]
 
-    small = resize_to_grid(img, cols, char_ratio)
+    small = resize_to_grid(img, cols, char_ratio, rows)
     px = small.load()
     w, h = small.size
     last = len(ramp) - 1

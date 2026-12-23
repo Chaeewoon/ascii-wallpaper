@@ -10,19 +10,23 @@ from PIL import Image, ImageDraw, ImageFont
 from config import (DEFAULT_RAMP, DEFAULT_COLOR_MODE, DEFAULT_MONO_COLOR,
                     DEFAULT_GRADIENT, DEFAULT_BG, DEFAULT_FONT_SIZE,
                     MIN_FONT_SIZE, MAX_FONT_SIZE, MIN_CANVAS_SIDE,
-                    MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS, FONT_CANDIDATES)
+                    MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS, FONT_CANDIDATES,
+                    SIZE_PRESETS)
 from converter import image_to_ascii_cells, brightness
 
 
 def parse_size(text):
-    """'1920x1080' -> (1920, 1080)."""
+    """'1920x1080' or a preset name like '4k' -> (width, height)."""
+    if text.lower() in SIZE_PRESETS:
+        return SIZE_PRESETS[text.lower()]
     parts = text.lower().replace(" ", "").split("x")
     try:
         if len(parts) != 2:
             raise ValueError
         return int(parts[0]), int(parts[1])
     except ValueError:
-        raise ValueError(f"bad size {text!r}, use width x height like 1920x1080")
+        raise ValueError(f"bad size {text!r}, use width x height like 1920x1080, "
+                         f"or one of: {', '.join(SIZE_PRESETS)}")
 
 
 def check_limits(width, height, font_size):
@@ -96,6 +100,8 @@ def render_wallpaper(img, width, height, ramp=DEFAULT_RAMP, invert=False,
         # shrink the grid until the whole image fits inside the canvas
         w, h = img.size
         cols = max(1, min(cols, int(rows * ch * w / (cw * h))))
+        # work out the matching height, without going past the canvas
+        rows = max(1, min(rows, int(round(h / w * cols / char_ratio))))
     else:
         img = crop_to_aspect(img, (cols * cw) / (rows * ch))
 
@@ -104,8 +110,7 @@ def render_wallpaper(img, width, height, ramp=DEFAULT_RAMP, invert=False,
         mono = (255, 255, 255) if brightness(*bg) < 128 else (0, 0, 0)
 
     cells = image_to_ascii_cells(img, cols, char_ratio, ramp, invert,
-                                 color_mode, mono, gradient)
-    cells = cells[:rows]
+                                 color_mode, mono, gradient, rows)
 
     canvas = Image.new("RGB", (width, height), bg)
     # center the grid, the leftover pixels become an even margin
